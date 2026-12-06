@@ -95,6 +95,29 @@ class AppDatabase {
     });
   }
 
+  Future<int> updateCustomer(int customerId, String name, String phone, String note) async {
+    final db = await database;
+    return db.update('customers', {'name': name.trim(), 'phone': phone.trim(), 'note': note.trim()}, where: 'id=?', whereArgs: [customerId]);
+  }
+
+  Future<int> deleteCustomer(int customerId) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      await txn.delete('transactions', where: 'customer_id=?', whereArgs: [customerId]);
+      return txn.delete('customers', where: 'id=?', whereArgs: [customerId]);
+    });
+  }
+
+  Future<int> updateTransaction(int transactionId, String type, double amount, String note) async {
+    final db = await database;
+    return db.update('transactions', {'type': type, 'amount': amount, 'note': note.trim()}, where: 'id=?', whereArgs: [transactionId]);
+  }
+
+  Future<int> deleteTransaction(int transactionId) async {
+    final db = await database;
+    return db.delete('transactions', where: 'id=?', whereArgs: [transactionId]);
+  }
+
   Future<int> addTransaction(int customerId, String type, double amount, String note) async {
     final db = await database;
     return db.transaction((txn) => txn.insert('transactions', {
