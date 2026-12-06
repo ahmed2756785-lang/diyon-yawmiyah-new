@@ -70,6 +70,41 @@ class _CustomerScreenState extends State<CustomerScreen> {
     }
   }
 
+  Future<void> _manageCustomer(Map<String, Object?> customer, String action) async {
+    final id = customer['id'] as int;
+    if (action == 'edit') {
+      final name = TextEditingController(text: customer['name'] as String? ?? '');
+      final phone = TextEditingController(text: customer['phone'] as String? ?? '');
+      final note = TextEditingController(text: customer['note'] as String? ?? '');
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('تعديل بيانات العميل'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم العميل')),
+          TextField(controller: phone, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
+          TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظات')),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, name.text.trim().isNotEmpty), child: const Text('حفظ'))],
+      ));
+      if (ok == true) {
+        await AppDatabase.instance.updateCustomer(id, name.text, phone.text, note.text);
+        if (mounted) { setState(_load); widget.onChanged(); }
+      }
+      name.dispose(); phone.dispose(); note.dispose();
+    } else if (action == 'delete') {
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('حذف حساب العميل نهائياً؟'),
+        content: const Text('سيتم حذف العميل وجميع الديون والمدفوعات المرتبطة به من هذا الجهاز. لا يمكن التراجع عن هذا الإجراء.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), style: FilledButton.styleFrom(backgroundColor: Colors.red), child: const Text('حذف نهائي'))],
+      ));
+      if (ok == true) {
+        await AppDatabase.instance.deleteCustomer(id);
+        if (mounted) { setState(_load); widget.onChanged(); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حذف الحساب وسجلاته'))); }
+      }
+    }
+  }
+
   Future<void> _showArchived() async {
     final archived = await AppDatabase.instance.archivedCustomers();
     if (!mounted) return;
@@ -153,9 +188,19 @@ class _CustomerScreenState extends State<CustomerScreen> {
                     leading: CircleAvatar(child: Text(customerName.isEmpty ? '?' : customerName.characters.first)),
                     title: Text(customerName, style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text((c['phone'] as String?)?.isEmpty == true ? 'سجل العميل' : (c['phone'] as String? ?? '')),
-                    trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text('${balance.toStringAsFixed(2)} ${appCurrency}', style: TextStyle(fontWeight: FontWeight.bold, color: balance > 0 ? Colors.red : Colors.green)),
-                      const Text('الرصيد', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text('${balance.toStringAsFixed(2)} ${appCurrency}', style: TextStyle(fontWeight: FontWeight.bold, color: balance > 0 ? Colors.red : Colors.green)),
+                        const Text('الرصيد', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      ]),
+                      PopupMenuButton<String>(
+                        tooltip: 'إدارة الحساب',
+                        onSelected: (value) => _manageCustomer(c, value),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('تعديل الاسم والبيانات'), dense: true)),
+                          PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline, color: Colors.red), title: Text('حذف الحساب نهائياً'), dense: true)),
+                        ],
+                      ),
                     ]),
                     onTap: () async {
                       final archived = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => LedgerScreen(customer: c)));
