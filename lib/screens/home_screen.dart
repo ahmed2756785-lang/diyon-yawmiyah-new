@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../utils/arabic_parser.dart';
 import '../data/database.dart';
 import 'customer_screen.dart';
 import 'settings_screen.dart';
@@ -60,6 +62,9 @@ class Dashboard extends StatefulWidget {
 }
 
 class _DashboardState extends State<Dashboard> {
+  final _speech = stt.SpeechToText();
+  bool _listening = false;
+  bool _voiceSaving = false;
   late Future<Map<String, double>> _totals;
   late Future<List<Map<String, Object?>>> _customers;
 
@@ -67,6 +72,82 @@ class _DashboardState extends State<Dashboard> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() { _speech.stop(); super.dispose(); }
+
+  Future<void> _voiceQuickEntry() async {
+    if (_listening || _voiceSaving) return;
+    final available = await _speech.initialize(
+      onStatus: (status) { if (status == 'notListening' && mounted) setState(() => _listening = false); },
+      onError: (_) { if (mounted) setState(() => _listening = false); },
+    );
+    if (!available) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('التعرّف الصوتي غير متاح. تحقق من إذن الميكروفون')));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _listening = true);
+    await _speech.listen(localeId: 'ar', listenFor: const Duration(seconds: 25), onResult: (result) {
+      if (!result.finalResult || !mounted) return;
+      setState(() => _listening = false);
+      _reviewVoiceEntry(result.recognizedWords);
+    });
+  }
+
+  Future<void> _reviewVoiceEntry(String words) async {
+    final amount = TextEditingController(text: ArabicDebtParser.amountFrom(words)?.toString() ?? '');
+    final customer = TextEditingController(text: _guessCustomer(words));
+    final note = TextEditingController(text: words);
+    bool payment = ArabicDebtParser.isPayment(words);
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
+      title: const Text('مراجعة التسجيل الصوتي'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: customer, decoration: const InputDecoration(labelText: 'اسم العميل أو الشخص *')),
+        const SizedBox(height: 10),
+        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ *')),
+        const SizedBox(height: 10),
+        TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'الصنف / البيان')),
+        SwitchListTile(value: payment, onChanged: (v) => refresh(() => payment = v), title: const Text('هذا سداد وليس ديناً')),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('تأكيد وحفظ'))],
+    )));
+    if (confirmed == true && mounted) {
+      final value = double.tryParse(ArabicDebtParser.normalize(amount.text));
+      if (customer.text.trim().isEmpty || value == null || value <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل اسم العميل ومبلغاً صحيحاً')));
+      } else {
+        setState(() => _voiceSaving = true);
+        try {
+          final all = await AppDatabase.instance.customers();
+          final wanted = customer.text.trim().toLowerCase();
+          final matches = all.where((c) => (c['name'] as String).trim().toLowerCase() == wanted).toList();
+          final id = matches.isNotEmpty ? matches.first['id'] as int : await AppDatabase.instance.addCustomer(customer.text, '', 'أضيف عبر الإدخال الصوتي');
+          await AppDatabase.instance.addTransaction(id, payment ? 'payment' : 'debt', value, note.text);
+          if (mounted) {
+            setState(() { _voiceSaving = false; _load(); });
+            widget.onChanged();
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(payment ? 'تم تسجيل السداد في حساب ${customer.text}' : 'تمت إضافة الدين إلى حساب ${customer.text}')));
+          }
+        } catch (e) {
+          if (mounted) { setState(() => _voiceSaving = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الحفظ: $e'))); }
+        }
+      }
+    }
+    customer.dispose(); amount.dispose(); note.dispose();
+  }
+
+  String _guessCustomer(String words) {
+    final normalized = ArabicDebtParser.normalize(words);
+    final match = RegExp(r'\\d+(?:\\.\\d+)?').firstMatch(normalized);
+    if (match == null) return '';
+    var before = normalized.substring(0, match.start).trim();
+    for (final marker in ['على ', 'للعميل ', 'العميل ', 'حساب ']) {
+      final index = before.lastIndexOf(marker);
+      if (index >= 0) { before = before.substring(index + marker.length); break; }
+    }
+    return before.replaceFirst(RegExp(r'^(دين|سداد|دفعة)\\s+'), '').trim();
   }
 
   void _load() {
@@ -103,6 +184,14 @@ class _DashboardState extends State<Dashboard> {
                   ]),
                 ]),
               ),
+              const SizedBox(height: 14),
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: _listening || _voiceSaving ? null : _voiceQuickEntry,
+                icon: Icon(_listening ? Icons.hearing_rounded : Icons.mic_rounded),
+                label: Text(_listening ? 'استمع الآن... اذكر اسم العميل والمبلغ' : _voiceSaving ? 'جارٍ حفظ الحركة...' : 'إضافة دين أو سداد بالصوت'),
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+              )),
+              if (_listening) const Padding(padding: EdgeInsets.only(top: 6), child: Text('مثال: دين على محمد ٥٠٠ قيمة بضاعة', style: TextStyle(color: Colors.grey))),
               const SizedBox(height: 22),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 const Text('ملخص العملاء', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
