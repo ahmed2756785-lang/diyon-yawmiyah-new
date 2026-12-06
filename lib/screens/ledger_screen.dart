@@ -272,7 +272,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                     subtitle: Text('${date?.toLocal().toString().substring(0, 16) ?? ''}\n${row['note'] ?? ''}'),
                     isThreeLine: true,
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('\${isDebt ? '+' : '-'}\${(row['amount'] as num).toStringAsFixed(2)} \${appCurrency}',
+                      Text('${isDebt ? '+' : '-'}${(row['amount'] as num).toStringAsFixed(2)} $appCurrency',
                         style: TextStyle(fontWeight: FontWeight.bold, color: isDebt ? Colors.red : Colors.green)),
                       PopupMenuButton<String>(
                         tooltip: 'تعديل أو حذف الحركة',
