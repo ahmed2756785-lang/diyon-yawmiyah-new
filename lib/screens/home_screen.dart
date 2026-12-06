@@ -36,8 +36,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: IndexedStack(
         index: _tab,
         children: [
-          Dashboard(key: ValueKey(_refresh), onChanged: _reload),
-          CustomerScreen(onChanged: _reload),
+          Dashboard(refreshToken: _refresh, onChanged: _reload),
+          CustomerScreen(refreshToken: _refresh, onChanged: _reload),
           const SettingsScreen(),
         ],
       ),
@@ -55,8 +55,9 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class Dashboard extends StatefulWidget {
-  const Dashboard({super.key, required this.onChanged});
+  const Dashboard({super.key, required this.onChanged, required this.refreshToken});
   final VoidCallback onChanged;
+  final int refreshToken;
   @override
   State<Dashboard> createState() => _DashboardState();
 }
@@ -72,6 +73,14 @@ class _DashboardState extends State<Dashboard> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant Dashboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshToken != widget.refreshToken) {
+      setState(_load);
+    }
   }
 
   @override
