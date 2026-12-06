@@ -3,8 +3,9 @@ import '../data/database.dart';
 import 'ledger_screen.dart';
 
 class CustomerScreen extends StatefulWidget {
-  const CustomerScreen({super.key, required this.onChanged});
+  const CustomerScreen({super.key, required this.onChanged, required this.refreshToken});
   final VoidCallback onChanged;
+  final int refreshToken;
   @override
   State<CustomerScreen> createState() => _CustomerScreenState();
 }
@@ -16,6 +17,14 @@ class _CustomerScreenState extends State<CustomerScreen> {
 
   @override
   void initState() { super.initState(); _load(); }
+
+  @override
+  void didUpdateWidget(covariant CustomerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshToken != widget.refreshToken) {
+      setState(_load);
+    }
+  }
   @override
   void dispose() { _search.dispose(); super.dispose(); }
   void _load() { _future = AppDatabase.instance.customers(); }
