@@ -63,6 +63,93 @@ class _LedgerScreenState extends State<LedgerScreen> {
     }
   }
 
+  Future<void> _editTransaction(Map<String, Object?> row) async {
+    if (_saving) return;
+    final amount = TextEditingController(text: (row['amount'] as num).toString());
+    final note = TextEditingController(text: row['note'] as String? ?? '');
+    var type = row['type'] as String? ?? 'debt';
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, refreshDialog) => AlertDialog(
+            title: const Text('تعديل حركة في الحساب'),
+            content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<String>(
+                value: type,
+                decoration: const InputDecoration(labelText: 'نوع الحركة'),
+                items: const [
+                  DropdownMenuItem(value: 'debt', child: Text('دين / إضافة')),
+                  DropdownMenuItem(value: 'payment', child: Text('سداد / دفعة')),
+                ],
+                onChanged: (value) { if (value != null) refreshDialog(() => type = value); },
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'المبلغ')),
+              const SizedBox(height: 10),
+              TextField(controller: note, maxLines: 2,
+                decoration: const InputDecoration(labelText: 'الصنف / البيان / الملاحظات')),
+            ])),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حفظ التعديل')),
+            ],
+          ),
+        ),
+      );
+      if (ok != true || !mounted) return;
+      final value = double.tryParse(ArabicDebtParser.normalize(amount.text));
+      if (value == null || value <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل مبلغاً صحيحاً أكبر من صفر')));
+        return;
+      }
+      setState(() => _saving = true);
+      await AppDatabase.instance.updateTransaction(row['id'] as int, type, value, note.text);
+      if (!mounted) return;
+      setState(() { _saving = false; _load(); });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل الحركة وتحديث رصيد العميل')));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تعديل الحركة: $e')));
+      }
+    } finally {
+      amount.dispose();
+      note.dispose();
+    }
+  }
+
+  Future<void> _deleteTransaction(Map<String, Object?> row) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف الحركة؟'),
+        content: const Text('سيتم حذف هذه الحركة من كشف الحساب وإعادة احتساب الرصيد.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حذف الحركة')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      setState(() => _saving = true);
+      await AppDatabase.instance.deleteTransaction(row['id'] as int);
+      if (!mounted) return;
+      setState(() { _saving = false; _load(); });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حذف الحركة وتحديث الرصيد')));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر حذف الحركة: $e')));
+      }
+    }
+  }
+
   Future<void> _archiveAccount(double balance) async {
     if (_archiving) return;
     if (balance > 0.000001) {
@@ -184,8 +271,24 @@ class _LedgerScreenState extends State<LedgerScreen> {
                     title: Text(isDebt ? 'دين جديد' : 'دفعة مسددة'),
                     subtitle: Text('${date?.toLocal().toString().substring(0, 16) ?? ''}\n${row['note'] ?? ''}'),
                     isThreeLine: true,
-                    trailing: Text('${isDebt ? '+' : '-'}${(row['amount'] as num).toStringAsFixed(2)} ${appCurrency}',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: isDebt ? Colors.red : Colors.green)),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text('\${isDebt ? '+' : '-'}\${(row['amount'] as num).toStringAsFixed(2)} \${appCurrency}',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: isDebt ? Colors.red : Colors.green)),
+                      PopupMenuButton<String>(
+                        tooltip: 'تعديل أو حذف الحركة',
+                        enabled: !_saving,
+                        onSelected: (action) {
+                          if (action == 'edit') _editTransaction(row);
+                          if (action == 'delete') _deleteTransaction(row);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: ListTile(
+                            dense: true, leading: Icon(Icons.edit_outlined), title: Text('تعديل الحركة'))),
+                          PopupMenuItem(value: 'delete', child: ListTile(
+                            dense: true, leading: Icon(Icons.delete_outline, color: Colors.red), title: Text('حذف الحركة'))),
+                        ],
+                      ),
+                    ]),
                   );
                 },
               )),
