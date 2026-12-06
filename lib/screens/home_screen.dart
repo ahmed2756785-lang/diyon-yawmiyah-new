@@ -173,17 +173,26 @@ class _DashboardState extends State<Dashboard> {
 
   String _guessCustomer(String words) {
     final normalized = ArabicDebtParser.normalize(words)
-        .replaceAll('أ', 'ا').replaceAll('إ', 'ا');
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا');
     final match = RegExp(r'\d+(?:\.\d+)?').firstMatch(normalized);
     if (match == null) return '';
     var before = normalized.substring(0, match.start).trim();
     for (final marker in ['على ', 'للعميل ', 'العميل ', 'حساب ']) {
       final index = before.lastIndexOf(marker);
-      if (index >= 0) { before = before.substring(index + marker.length); break; }
+      if (index >= 0) {
+        before = before.substring(index + marker.length);
+        break;
+      }
     }
     before = before
-        .replaceFirst(RegExp(r'^(?:سجل|اضف|أضف|دين|سداد|دفعة|سدد|دفع|استلم)\s+'), '')
-        .replaceFirst(RegExp(r'\s+(?:عليه|لها|له|عليها)
+        .replaceFirst(
+          RegExp(r'^(?:سجل|اضف|أضف|دين|سداد|دفعة|سدد|دفع|استلم)\s+'),
+          '',
+        )
+        .replaceFirst(RegExp(r'\s+(?:عليه|لها|له|عليها)$'), '')
+        .trim();
+    return before;
   }
 
   void _load() {
