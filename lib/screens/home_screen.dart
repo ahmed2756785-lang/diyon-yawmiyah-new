@@ -182,7 +182,7 @@ class _DashboardState extends State<Dashboard> {
       if (index >= 0) { before = before.substring(index + marker.length); break; }
     }
     before = before
-        .replaceFirst(RegExp(r'^(?:سجل|اضف|أضف|دين|سداد|دفعة)\s+'), '')
+        .replaceFirst(RegExp(r'^(?:سجل|اضف|أضف|دين|سداد|دفعة|سدد|دفع|استلم)\s+'), '')
         .replaceFirst(RegExp(r'\s+(?:عليه|لها|له|عليها)
   }
 
