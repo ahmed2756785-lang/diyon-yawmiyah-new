@@ -27,8 +27,12 @@ class _HomeScreenState extends State<HomeScreen> {
         leading: Padding(
           padding: const EdgeInsets.all(7),
           child: Container(
-            decoration: BoxDecoration(color: const Color(0xFF176B5B), borderRadius: BorderRadius.circular(11)),
-            child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 25),
+            decoration: BoxDecoration(
+              color: const Color(0xFF176B5B),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(Icons.account_balance_wallet_rounded,
+                color: Colors.white, size: 25),
           ),
         ),
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -190,15 +194,18 @@ class _DashboardState extends State<Dashboard> {
     customer.dispose(); amount.dispose(); note.dispose();
   }
 
-  Future<void> _sendVoicePaymentSms(int customerId, String customerName, double payment) async {
+  Future<void> _sendVoicePaymentSms(
+      int customerId, String customerName, double payment) async {
     final customers = await AppDatabase.instance.customers();
     final matches = customers.where((c) => c['id'] == customerId);
     if (matches.isEmpty || !mounted) return;
     final customer = matches.first;
     final rows = await AppDatabase.instance.ledger(customerId);
-    final totalDebt = rows.where((r) => r['type'] == 'debt')
+    final totalDebt = rows
+        .where((r) => r['type'] == 'debt')
         .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
-    final totalPaid = rows.where((r) => r['type'] == 'payment')
+    final totalPaid = rows
+        .where((r) => r['type'] == 'payment')
         .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
     await SmsHelper.sendPaymentReceipt(
       context: context,
@@ -213,10 +220,13 @@ class _DashboardState extends State<Dashboard> {
 
   String _guessCustomer(String words) {
     final normalized = ArabicDebtParser.normalize(words)
-        .replaceAll('أ', 'ا').replaceAll('إ', 'ا').replaceAll('آ', 'ا');
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا');
     final tokens = normalized.split(RegExp(r'\s+'));
     final numberIndex = tokens.indexWhere((token) =>
-        RegExp(r'^\d').hasMatch(token) || ArabicDebtParser.isNumberWord(token));
+        RegExp(r'^\d').hasMatch(token) ||
+        ArabicDebtParser.isNumberWord(token));
     if (numberIndex < 0) return '';
     var before = tokens.take(numberIndex).join(' ').trim();
     for (final marker in ['للعميل ', 'العميل ', 'على ', 'حساب ']) {
@@ -226,9 +236,14 @@ class _DashboardState extends State<Dashboard> {
         break;
       }
     }
-    before = before
-        .replaceFirst(RegExp(r'^(?:سجل|اضف|دين|سداد|دفعة|سدد|دفع|استلم|تم)\s+'), '')
-        .replaceFirst(RegExp(r'\s+(?:عليه|لها|له|عليها|سدد|دفع)
+    return before
+        .replaceFirst(
+          RegExp(r'^(?:سجل|اضف|دين|سداد|دفعة|سدد|دفع|استلم|تم)\s+'),
+          '',
+        )
+        .replaceFirst(RegExp(r'\s+(?:عليه|لها|له|عليها|سدد|دفع)$'), '')
+        .trim();
+  }
 
   void _load() {
     _totals = AppDatabase.instance.totals();
@@ -329,7 +344,6 @@ class _EmptyState extends StatelessWidget {
 String _money(double value) => '${ArabicDebtParser.formatAmount(value, decimals: 2)} ${appCurrency}';
 ), '')
         .trim();
-    return before;
   }
 
   void _load() {

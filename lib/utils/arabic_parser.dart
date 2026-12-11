@@ -27,7 +27,12 @@ class ArabicDebtParser {
   static String normalize(String input) {
     var value = input;
     _digits.forEach((key, digit) => value = value.replaceAll(key, digit));
-    return value.replaceAll('٬', '').replaceAll(',', '').replaceAll('٫', '.');
+    value = value.replaceAll('٬', '').replaceAll(',', '').replaceAll('٫', '.');
+    value = value.replaceAllMapped(
+      RegExp(r'(?<!\d)\d{1,3}(?:\.\d{3})+(?!\d)'),
+      (match) => match.group(0)!.replaceAll('.', ''),
+    );
+    return value;
   }
 
   static String _cleanArabic(String input) => input

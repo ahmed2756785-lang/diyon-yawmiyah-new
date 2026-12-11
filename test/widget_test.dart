@@ -22,6 +22,10 @@ void main() {
     expect(ArabicDebtParser.amountFrom('أضف دين 20 ألف'), 20000);
   });
 
+  test('يفهم النقطة كفاصل آلاف في المبالغ المدخلة', () {
+    expect(ArabicDebtParser.amountFrom('10.000'), 10000);
+  });
+
   test('يحافظ على فواصل الآلاف عند العرض', () {
     expect(ArabicDebtParser.formatAmount(20000), '20,000');
     expect(ArabicDebtParser.formatAmount(10000), '10,000');

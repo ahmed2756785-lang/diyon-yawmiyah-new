@@ -114,7 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       const AppLockSettings(),
       const SizedBox(height: 24),
       const Center(child: Text('ديون يومية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
-      const Center(child: Text('الإصدار 1.0.1', style: TextStyle(color: Colors.grey))),
+      const Center(child: Text('الإصدار 1.0.2', style: TextStyle(color: Colors.grey))),
       const SizedBox(height: 6),
       const Center(child: Text('حقوق المطور: أحمد علي الأحرَق', style: TextStyle(color: Colors.grey, fontSize: 12))),
       const Center(child: Text('AHMED ALI AL- AHRAQ', style: TextStyle(color: Colors.grey, fontSize: 12))),

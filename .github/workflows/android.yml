@@ -28,12 +28,12 @@ jobs:
           from pathlib import Path
           p = Path("android/app/build.gradle.kts")
           s = p.read_text()
-          s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 23")
+          s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
           s = s.replace('label = "diyon_yawmiyah"', 'label = "ديون يومية"')
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          m = m.replace('<application', '<uses-permission android:name="android.permission.RECORD_AUDIO"/>\\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\\n    <application')
+          m = m.replace('<application', '<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <application')
           manifest.write_text(m)
           for activity in Path("android/app/src/main").rglob("MainActivity.kt"):
               code = activity.read_text()
