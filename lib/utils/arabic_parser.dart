@@ -51,6 +51,11 @@ class ArabicDebtParser {
     return _amountFromWords(input);
   }
 
+  static bool isNumberWord(String word) {
+    final normalized = _cleanArabic(word);
+    return _numberWords.containsKey(normalized) || _scale(normalized) != null;
+  }
+
   static int? _scale(String word) {
     if (['الف', 'الاف', 'ألف', 'آلاف'].contains(word)) return 1000;
     if (['مليون', 'ملايين'].contains(word)) return 1000000;
