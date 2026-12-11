@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../utils/arabic_parser.dart';
 import '../data/database.dart';
+import '../utils/sms_helper.dart';
 import 'customer_screen.dart';
 import 'settings_screen.dart';
 
@@ -23,6 +24,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.all(7),
+          child: Container(
+            decoration: BoxDecoration(color: const Color(0xFF176B5B), borderRadius: BorderRadius.circular(11)),
+            child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 25),
+          ),
+        ),
         title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('ديون يومية', style: TextStyle(fontWeight: FontWeight.w800)),
           Text('إدارة ديونك بسهولة', style: TextStyle(fontSize: 12, color: Colors.grey)),
@@ -122,6 +130,7 @@ class _DashboardState extends State<Dashboard> {
         final payment = ArabicDebtParser.isPayment(words);
         await AppDatabase.instance.addTransaction(
             id, payment ? 'payment' : 'debt', spokenAmount, words);
+        if (payment) await _sendVoicePaymentSms(id, spokenCustomer, spokenAmount);
         if (mounted) {
           setState(() { _voiceSaving = false; _load(); });
           widget.onChanged();
@@ -167,6 +176,7 @@ class _DashboardState extends State<Dashboard> {
           final matches = all.where((c) => (c['name'] as String).trim().toLowerCase() == wanted).toList();
           final id = matches.isNotEmpty ? matches.first['id'] as int : await AppDatabase.instance.addCustomer(customer.text, '', 'أضيف عبر الإدخال الصوتي');
           await AppDatabase.instance.addTransaction(id, payment ? 'payment' : 'debt', value, note.text);
+          if (payment) await _sendVoicePaymentSms(id, customer.text.trim(), value);
           if (mounted) {
             setState(() { _voiceSaving = false; _load(); });
             widget.onChanged();
@@ -178,6 +188,27 @@ class _DashboardState extends State<Dashboard> {
       }
     }
     customer.dispose(); amount.dispose(); note.dispose();
+  }
+
+  Future<void> _sendVoicePaymentSms(int customerId, String customerName, double payment) async {
+    final customers = await AppDatabase.instance.customers();
+    final matches = customers.where((c) => c['id'] == customerId);
+    if (matches.isEmpty || !mounted) return;
+    final customer = matches.first;
+    final rows = await AppDatabase.instance.ledger(customerId);
+    final totalDebt = rows.where((r) => r['type'] == 'debt')
+        .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
+    final totalPaid = rows.where((r) => r['type'] == 'payment')
+        .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
+    await SmsHelper.sendPaymentReceipt(
+      context: context,
+      phone: customer['phone'] as String? ?? '',
+      customerName: customerName,
+      payment: payment,
+      totalDebt: totalDebt,
+      totalPaid: totalPaid,
+      remaining: totalDebt - totalPaid,
+    );
   }
 
   String _guessCustomer(String words) {

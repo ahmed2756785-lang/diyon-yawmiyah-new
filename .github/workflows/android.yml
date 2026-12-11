@@ -33,8 +33,32 @@ jobs:
           p.write_text(s)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          m = m.replace('<application', '<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <application')
+          m = m.replace('<application', '<uses-permission android:name="android.permission.RECORD_AUDIO"/>\\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\\n    <application')
           manifest.write_text(m)
+          for activity in Path("android/app/src/main").rglob("MainActivity.kt"):
+              code = activity.read_text()
+              code = code.replace("import io.flutter.embedding.android.FlutterActivity", "import io.flutter.embedding.android.FlutterFragmentActivity")
+              code = code.replace(": FlutterActivity()", ": FlutterFragmentActivity()")
+              activity.write_text(code)
+          res = Path("android/app/src/main/res")
+          (res / "drawable").mkdir(parents=True, exist_ok=True)
+          (res / "values").mkdir(parents=True, exist_ok=True)
+          (res / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
+          (res / "drawable/ic_launcher_foreground.xml").write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M25,28 Q25,22 31,22 L77,22 Q83,22 83,28 L83,80 Q83,86 77,86 L31,86 Q25,86 25,80 Z"/>
+            <path android:fillColor="#FF176B5B" android:pathData="M34,34 L74,34 L74,41 L34,41 Z M34,48 L64,48 L64,54 L34,54 Z M34,61 L70,61 L70,67 L34,67 Z"/>
+            <path android:fillColor="#FFFFC857" android:pathData="M70,22 L83,22 L83,35 L76,31 L70,35 Z"/>
+            <path android:fillColor="#FF176B5B" android:pathData="M41,73 L51,73 L51,78 L41,78 Z M56,73 L70,73 L70,78 L56,78 Z"/>
+          </vector>""")
+          (res / "values/ic_launcher_background.xml").write_text("""<resources><color name="ic_launcher_background">#176B5B</color></resources>""")
+          (res / "mipmap-anydpi-v26/ic_launcher.xml").write_text("""<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@drawable/ic_launcher_foreground"/></adaptive-icon>""")
+          (res / "mipmap-anydpi").mkdir(parents=True, exist_ok=True)
+          (res / "mipmap-anydpi/ic_launcher.xml").write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FF176B5B" android:pathData="M0,0 L108,0 L108,108 L0,108 Z"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M25,28 Q25,22 31,22 L77,22 Q83,22 83,28 L83,80 Q83,86 77,86 L31,86 Q25,86 25,80 Z"/>
+            <path android:fillColor="#FF176B5B" android:pathData="M34,34 L74,34 L74,41 L34,41 Z M34,48 L64,48 L64,54 L34,54 Z M34,61 L70,61 L70,67 L34,67 Z"/>
+            <path android:fillColor="#FFFFC857" android:pathData="M70,22 L83,22 L83,35 L76,31 L70,35 Z"/>
+          </vector>""")
           PY
       - name: Install dependencies
         run: flutter pub get

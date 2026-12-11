@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../data/database.dart';
 import '../utils/arabic_parser.dart';
+import '../utils/sms_helper.dart';
 
 class LedgerScreen extends StatefulWidget {
   const LedgerScreen({super.key, required this.customer});
@@ -49,6 +50,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
       }
       setState(() => _saving = true);
       await AppDatabase.instance.addTransaction(_id, payment ? 'payment' : 'debt', value, note.text);
+      if (payment && mounted) await _sendPaymentSms(value);
       if (!mounted) return;
       setState(() { _saving = false; _load(); });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ الحركة بنجاح')));
@@ -61,6 +63,23 @@ class _LedgerScreenState extends State<LedgerScreen> {
       amount.dispose();
       note.dispose();
     }
+  }
+
+  Future<void> _sendPaymentSms(double payment) async {
+    final rows = await AppDatabase.instance.ledger(_id);
+    final totalDebt = rows.where((r) => r['type'] == 'debt')
+        .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
+    final totalPaid = rows.where((r) => r['type'] == 'payment')
+        .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
+    await SmsHelper.sendPaymentReceipt(
+      context: context,
+      phone: widget.customer['phone'] as String? ?? '',
+      customerName: widget.customer['name'] as String? ?? 'العميل',
+      payment: payment,
+      totalDebt: totalDebt,
+      totalPaid: totalPaid,
+      remaining: totalDebt - totalPaid,
+    );
   }
 
   Future<void> _editTransaction(Map<String, Object?> row) async {
@@ -272,7 +291,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                     subtitle: Text('${date?.toLocal().toString().substring(0, 16) ?? ''}\n${row['note'] ?? ''}'),
                     isThreeLine: true,
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('${isDebt ? '+' : '-'}${(row['amount'] as num).toStringAsFixed(2)} $appCurrency',
+                      Text('${isDebt ? '+' : '-'}${ArabicDebtParser.formatAmount((row['amount'] as num), decimals: 2)} $appCurrency',
                         style: TextStyle(fontWeight: FontWeight.bold, color: isDebt ? Colors.red : Colors.green)),
                       PopupMenuButton<String>(
                         tooltip: 'تعديل أو حذف الحركة',
@@ -300,6 +319,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
   Widget _summary(String title, double amount, Color color) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(title, style: const TextStyle(fontSize: 11, color: Colors.black54)),
     const SizedBox(height: 5),
-    Text('${amount.toStringAsFixed(2)} ${appCurrency}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color)),
+    Text('${ArabicDebtParser.formatAmount(amount, decimals: 2)} ${appCurrency}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color)),
   ]);
 }

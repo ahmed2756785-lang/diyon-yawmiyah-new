@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/database.dart';
+import '../utils/app_lock_service.dart';
+import 'package:local_auth/local_auth.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -109,11 +111,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
         trailing: const Icon(Icons.chevron_left),
         onTap: () => _restore(context),
       )),
+      const AppLockSettings(),
       const SizedBox(height: 24),
       const Center(child: Text('ديون يومية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
-      const Center(child: Text('الإصدار 1.0.0', style: TextStyle(color: Colors.grey))),
+      const Center(child: Text('الإصدار 1.0.1', style: TextStyle(color: Colors.grey))),
+      const SizedBox(height: 6),
+      const Center(child: Text('حقوق المطور: أحمد علي الأحرَق', style: TextStyle(color: Colors.grey, fontSize: 12))),
+      const Center(child: Text('AHMED ALI AL- AHRAQ', style: TextStyle(color: Colors.grey, fontSize: 12))),
       const SizedBox(height: 12),
       const Text('بياناتك محفوظة محلياً على جهازك. احتفظ بنسخة احتياطية في مكان آمن.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
     ],
+  );
+}
+
+
+class AppLockSettings extends StatefulWidget {
+  const AppLockSettings({super.key});
+  @override
+  State<AppLockSettings> createState() => _AppLockSettingsState();
+}
+
+class _AppLockSettingsState extends State<AppLockSettings> {
+  bool _enabled = false;
+  bool _biometric = false;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final enabled = await AppLockService.isEnabled();
+    final biometric = await AppLockService.biometricEnabled();
+    if (!mounted) return;
+    setState(() { _enabled = enabled; _biometric = biometric; _loading = false; });
+  }
+
+  Future<void> _configure() async {
+    final pin = TextEditingController();
+    final confirm = TextEditingController();
+    var biometric = _biometric;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: const Text('حماية التطبيق'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: pin, keyboardType: TextInputType.number, obscureText: true, maxLength: 8,
+            decoration: const InputDecoration(labelText: 'رمز PIN (من 4 إلى 8 أرقام)')),
+          TextField(controller: confirm, keyboardType: TextInputType.number, obscureText: true, maxLength: 8,
+            decoration: const InputDecoration(labelText: 'تأكيد الرمز')),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: biometric,
+            title: const Text('السماح بفتح التطبيق بالبصمة'),
+            onChanged: (v) => refresh(() => biometric = v),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () {
+            if (pin.text.length < 4 || pin.text.length > 8 || pin.text != confirm.text) {
+              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('تأكد من تطابق الرمز وأن يكون من 4 إلى 8 أرقام')));
+              return;
+            }
+            Navigator.pop(ctx, true);
+          }, child: const Text('حفظ الحماية')),
+        ],
+      )));
+    if (ok == true) {
+      var useBio = biometric;
+      if (useBio) {
+        try {
+          final auth = LocalAuthentication();
+          useBio = await auth.isDeviceSupported() && await auth.canCheckBiometrics;
+        } catch (_) { useBio = false; }
+      }
+      await AppLockService.setPin(pin.text);
+      await AppLockService.setBiometric(useBio);
+      await _load();
+      if (mounted && biometric && !useBio) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تفعيل رمز PIN، لكن البصمة غير متاحة على هذا الجهاز')));
+      }
+    }
+    pin.dispose();
+    confirm.dispose();
+  }
+
+  Future<void> _disable() async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('إيقاف قفل التطبيق؟'),
+      content: const Text('سيصبح التطبيق متاحاً دون رمز PIN أو بصمة.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إيقاف القفل')),
+      ],
+    ));
+    if (ok == true) {
+      await AppLockService.disable();
+      await _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Column(children: [
+      ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.lock_outline)),
+        title: const Text('قفل التطبيق برمز أو بصمة'),
+        subtitle: Text(_loading ? 'جارٍ التحقق...' : _enabled ? (_biometric ? 'الحماية مفعلة - PIN والبصمة' : 'الحماية مفعلة - PIN') : 'الحماية غير مفعلة'),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: _loading ? null : _configure,
+      ),
+      if (_enabled)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _disable,
+            icon: const Icon(Icons.lock_open),
+            label: const Text('إيقاف القفل'),
+          ),
+        ),
+    ]),
   );
 }

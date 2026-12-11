@@ -13,4 +13,17 @@ void main() {
   test('يتعرف على عبارة الدين', () {
     expect(ArabicDebtParser.isPayment('أضف دين ٢٠٠ ريال'), isFalse);
   });
+
+  test('يفهم عشرين ألف كرقم كامل', () {
+    expect(ArabicDebtParser.amountFrom('سدد محمد عشرين ألف ريال'), 20000);
+  });
+
+  test('يفهم الرقم مع وحدة الألف', () {
+    expect(ArabicDebtParser.amountFrom('أضف دين 20 ألف'), 20000);
+  });
+
+  test('يحافظ على فواصل الآلاف عند العرض', () {
+    expect(ArabicDebtParser.formatAmount(20000), '20,000');
+    expect(ArabicDebtParser.formatAmount(10000), '10,000');
+  });
 }
