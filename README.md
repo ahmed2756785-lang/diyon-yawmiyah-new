@@ -31,4 +31,4 @@ flutter run
 
 ## متطلبات
 - Flutter stable
-- Android minSdk 23
+- Android minSdk 24
