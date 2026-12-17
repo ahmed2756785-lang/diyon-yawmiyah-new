@@ -94,14 +94,8 @@ class ArabicDebtParser {
   }
 
   static String formatAmount(num amount, {int decimals = 0}) {
-    final fixed = amount.toStringAsFixed(decimals);
-    final parts = fixed.split('.');
-    final whole = parts.first;
-    final grouped = whole.replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-    return parts.length == 1 ? grouped : '$grouped.${parts.last}';
+    // Keep amounts as plain digits so values can be copied and parsed consistently.
+    return amount.toStringAsFixed(decimals);
   }
 
   static bool isPayment(String input) {
