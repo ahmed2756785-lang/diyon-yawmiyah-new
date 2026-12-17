@@ -30,8 +30,6 @@ void main() {
     expect(ArabicDebtParser.formatAmount(20000), '20000');
     expect(ArabicDebtParser.formatAmount(10000), '10000');
   });
-}
-
   test('يفهم عشرين ألفاً من عبارة صوتية كاملة', () {
     expect(ArabicDebtParser.amountFrom('سدد محمد عشرين ألف ريال'), 20000);
   });
@@ -44,3 +42,5 @@ void main() {
     expect(ArabicDebtParser.formatAmount(10000), '10000');
     expect(ArabicDebtParser.formatAmount(20000), '20000');
   });
+
+}
